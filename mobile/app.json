@@ -25,7 +25,15 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.twogether.mobile",
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "TwoGether uses your photos for visit memories."
+        "NSPhotoLibraryUsageDescription": "TwoGether uses your photos for visit memories.",
+        "NSAppTransportSecurity": {
+          "NSExceptionDomains": {
+            "twogether.home.arpa": {
+              "NSExceptionAllowsInsecureHTTPLoads": true,
+              "NSIncludesSubdomains": false
+            }
+          }
+        }
       }
     },
     "android": {

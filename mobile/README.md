@@ -27,7 +27,7 @@ npx eas-cli build --platform android --profile preview
 
 The `preview` profile (`mobile/eas.json`) produces a standalone APK (not an AAB), signed with
 the Android keystore that EAS manages remotely for the `@joacocap11/twogether` project, and
-bakes in `EXPO_PUBLIC_API_BASE_URL=http://192.168.1.15:3001/api/v1` — the same private LAN/
+bakes in `EXPO_PUBLIC_API_BASE_URL=http://twogether.home.arpa:3001/api/v1` — the same private LAN/
 WireGuard API the web app uses. There is a `production` profile with the same settings for
 parity; both currently build an internal-distribution APK, not a Play Store AAB.
 
