@@ -51,7 +51,7 @@ function RestaurantCard({ item, onPress }: { item: Place; onPress: () => void })
           {item.location ? <Text style={[styles.muted, { marginTop: 4 }]} numberOfLines={1}>{item.location}</Text> : null}
           <DateText value={item.visit_date} />
           <View style={[styles.row, { marginTop: 6, gap: 12 }]}>
-            <Text style={{ color: colors.ink, fontWeight: '700' }}>Plato {item.dish_average_rating != null ? `${item.dish_average_rating.toFixed(1)}/10` : '—'}</Text>
+            <Text style={{ color: colors.ink, fontWeight: '700' }}>Comida {item.dish_average_rating != null ? `${item.dish_average_rating.toFixed(1)}/10` : '—'}</Text>
             <Text style={{ color: colors.ink, fontWeight: '700' }}>Lugar {item.place_average_rating != null ? `${item.place_average_rating.toFixed(1)}/10` : (item.average_rating != null ? `${item.average_rating.toFixed(1)}/10` : '—')}</Text>
           </View>
           {total > 0 ? <Text style={[styles.muted, { marginTop: 3 }]}>Total {formatPrice(total, item.currency ?? 'UYU')}</Text> : null}

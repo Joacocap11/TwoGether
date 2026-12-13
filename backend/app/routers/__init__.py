@@ -1,1 +1,1 @@
-from . import auth, users, places, content, dashboard
+from . import auth, users, places, content, dashboard, gyms

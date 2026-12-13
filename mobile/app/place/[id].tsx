@@ -230,8 +230,8 @@ export default function PlaceScreen() {
                 </Pressable>
               ) : null}
               <Text style={styles.label}>Plato: {entry.dish.name || 'Sin especificar'}</Text>
-              <Text style={[styles.muted, { marginBottom: 4 }]}>Puntuación del plato: {entry.dish.score}/10</Text>
-              <Text style={[styles.muted, { marginBottom: 4 }]}>Puntuación del lugar: {entry.rating.score}/10</Text>
+              <Text style={[styles.muted, { marginBottom: 4 }]}>Puntuación comida de {entry.name}: {entry.dish.score}/10</Text>
+              <Text style={[styles.muted, { marginBottom: 4 }]}>Puntuación lugar de {entry.name}: {entry.rating.score}/10</Text>
               {entry.rating.comment ? <Text style={styles.muted}>“{entry.rating.comment}”</Text> : null}
             </View>
           );
@@ -298,12 +298,12 @@ export default function PlaceScreen() {
                 onChangeText={value => updateEntry(index, { dish: { ...entry.dish, dessert_price: value } })}
                 keyboardType="numeric"
               />
-              <Text style={styles.label}>Puntuación del plato</Text>
+              <Text style={styles.label}>Puntuación comida de {entry.name}</Text>
               <ScoreSelector value={entry.dish.score} tone={tone} onChange={score => updateEntry(index, { dish: { ...entry.dish, score } })} />
-              <Text style={[styles.label, { marginTop: 14 }]}>Puntuación del lugar</Text>
+              <Text style={[styles.label, { marginTop: 14 }]}>Puntuación lugar de {entry.name}</Text>
               <ScoreSelector value={entry.rating.score} tone={tone} onChange={score => updateEntry(index, { rating: { ...entry.rating, score } })} />
               <Field
-                label="Opinión del lugar (opcional)"
+                label={`Opinión lugar de ${entry.name} (opcional)`}
                 value={entry.rating.comment}
                 onChangeText={value => updateEntry(index, { rating: { ...entry.rating, comment: value } })}
                 multiline

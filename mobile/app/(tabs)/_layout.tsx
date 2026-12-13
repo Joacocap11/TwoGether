@@ -14,5 +14,6 @@ export default function TabsLayout() {
     <Tabs.Screen name="media" options={{ title: 'Series', tabBarIcon: ({ color, size }) => <Ionicons name="film-outline" color={color} size={size} /> }} />
     <Tabs.Screen name="hotels" options={{ title: 'Hoteles', tabBarIcon: ({ color, size }) => <Ionicons name="bed-outline" color={color} size={size} /> }} />
     <Tabs.Screen name="spots" options={{ title: 'Lugares', tabBarIcon: ({ color, size }) => <Ionicons name="map-outline" color={color} size={size} /> }} />
+    <Tabs.Screen name="smartfit" options={{ title: 'Smart Fit', tabBarIcon: ({ color, size }) => <Ionicons name="barbell-outline" color={color} size={size} /> }} />
   </Tabs>;
 }

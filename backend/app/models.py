@@ -200,6 +200,51 @@ class Spot(Base):
     updated_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
     ratings=relationship('SpotRating', back_populates='spot', cascade='all, delete-orphan')
 
+class GymVisit(Base):
+    __tablename__='gym_visits'
+    id: Mapped[int]=mapped_column(primary_key=True)
+    name: Mapped[str]=mapped_column(String(200), index=True)
+    visit_date: Mapped[date]=mapped_column(Date)
+    location: Mapped[str|None]=mapped_column(String(300), nullable=True)
+    notes: Mapped[str|None]=mapped_column(Text, nullable=True)
+    image_path: Mapped[str|None]=mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+    ratings=relationship('GymRating', back_populates='gym', cascade='all, delete-orphan')
+    bathroom_ratings=relationship('GymBathroomRating', back_populates='gym', cascade='all, delete-orphan')
+
+class GymRating(Base):
+    # Overall gym score (machines/equipment/facilities/layout/comfort) plus
+    # the user's free-text opinion. Same 1-10 float scale as UserRating
+    # (restaurants) and HotelRating; bathroom score is tracked independently
+    # in GymBathroomRating below so it is never conflated with the gym score.
+    __tablename__='gym_ratings'
+    __table_args__=(UniqueConstraint('gym_visit_id','user_id',name='uq_gym_rating_visit_user'),)
+    id: Mapped[int]=mapped_column(primary_key=True)
+    gym_visit_id: Mapped[int]=mapped_column(ForeignKey('gym_visits.id'), nullable=False)
+    user_id: Mapped[int]=mapped_column(ForeignKey('users.id'), nullable=False)
+    score: Mapped[float]=mapped_column(Float)
+    opinion: Mapped[str|None]=mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+    gym=relationship('GymVisit', back_populates='ratings')
+    user=relationship('User')
+
+class GymBathroomRating(Base):
+    # Independent from GymRating: a gym's bathroom score never affects, and is
+    # never affected by, its overall gym score. No separate opinion field --
+    # the single opinion on GymRating already covers the whole visit.
+    __tablename__='gym_bathroom_ratings'
+    __table_args__=(UniqueConstraint('gym_visit_id','user_id',name='uq_gym_bathroom_rating_visit_user'),)
+    id: Mapped[int]=mapped_column(primary_key=True)
+    gym_visit_id: Mapped[int]=mapped_column(ForeignKey('gym_visits.id'), nullable=False)
+    user_id: Mapped[int]=mapped_column(ForeignKey('users.id'), nullable=False)
+    score: Mapped[float]=mapped_column(Float)
+    created_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime]=mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+    gym=relationship('GymVisit', back_populates='bathroom_ratings')
+    user=relationship('User')
+
 class SpotRating(Base):
     # Score is a real Integer (unlike UserRating/MediaRating/HotelRating, which
     # store score as Float): the product spec for Spots explicitly requires an

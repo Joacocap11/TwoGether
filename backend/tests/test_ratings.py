@@ -492,3 +492,132 @@ def test_admin_user_management_and_password_flow():
     assert client.post('/api/v1/auth/login',data={'username':'temp@example.com','password':'personal123'}).status_code==200
     assert client.post('/api/v1/auth/change-password',json={'current_password':'wrong123','new_password':'newpersonal123','confirm_password':'newpersonal123'},headers=th).status_code==400
     assert client.post('/api/v1/users',json={'name':'Nope','email':'nope@example.com','password':'temporary123'},headers=th).status_code==403
+
+def test_gym_a_create_minimal_no_ratings_required():
+    hj={'Authorization':f'Bearer {token("a@example.com")}'}
+    g=client.post('/api/v1/gyms',json={'name':'Smart Fit Tres Cruces','visit_date':'2026-12-13','location':'Montevideo','notes':'Amplio'},headers=hj)
+    assert g.status_code==201
+    body=g.json()
+    assert body['ratings']==[] and body['bathroom_ratings']==[]
+    assert body['average_rating'] is None and body['bathroom_average_rating'] is None
+
+def test_gym_b_list_ordered_by_visit_date_desc():
+    hj={'Authorization':f'Bearer {token("a@example.com")}'}
+    client.post('/api/v1/gyms',json={'name':'Smart Fit Viejo','visit_date':'2020-01-01'},headers=hj)
+    client.post('/api/v1/gyms',json={'name':'Smart Fit Nuevo','visit_date':'2026-11-01'},headers=hj)
+    result=client.get('/api/v1/gyms',headers=hj).json()
+    dates=[item['visit_date'] for item in result]
+    assert dates==sorted(dates,reverse=True)
+
+def test_gym_c_multiple_visits_same_branch_name_allowed():
+    hj={'Authorization':f'Bearer {token("a@example.com")}'}
+    first=client.post('/api/v1/gyms',json={'name':'Smart Fit Pocitos','visit_date':'2026-01-10'},headers=hj)
+    second=client.post('/api/v1/gyms',json={'name':'Smart Fit Pocitos','visit_date':'2026-06-20'},headers=hj)
+    assert first.status_code==201 and second.status_code==201 and first.json()['id']!=second.json()['id']
+    names=[g['name'] for g in client.get('/api/v1/gyms',headers=hj).json()]
+    assert names.count('Smart Fit Pocitos')>=2
+
+def test_gym_d_get_edit_delete():
+    hj={'Authorization':f'Bearer {token("a@example.com")}'}
+    g=client.post('/api/v1/gyms',json={'name':'Smart Fit Carrasco','visit_date':'2026-02-01'},headers=hj).json()
+    fetched=client.get(f"/api/v1/gyms/{g['id']}",headers=hj)
+    assert fetched.status_code==200 and fetched.json()['name']=='Smart Fit Carrasco'
+    edited=client.put(f"/api/v1/gyms/{g['id']}",json={'name':'Smart Fit Carrasco Renovado','visit_date':'2026-02-02','location':'Carrasco','notes':'Remodelado'},headers=hj)
+    assert edited.status_code==200 and edited.json()['name']=='Smart Fit Carrasco Renovado' and edited.json()['location']=='Carrasco'
+    assert client.delete(f"/api/v1/gyms/{g['id']}",headers=hj).status_code==204
+    assert client.get(f"/api/v1/gyms/{g['id']}",headers=hj).status_code==404
+    assert client.put(f"/api/v1/gyms/{g['id']}",json={'name':'x','visit_date':'2026-02-02'},headers=hj).status_code==404
+    assert client.delete(f"/api/v1/gyms/{g['id']}",headers=hj).status_code==404
+
+def test_gym_e_invalid_visit_date_rejected():
+    hj={'Authorization':f'Bearer {token("a@example.com")}'}
+    assert client.post('/api/v1/gyms',json={'name':'Smart Fit Fecha Mala','visit_date':'not-a-date'},headers=hj).status_code==422
+    assert client.post('/api/v1/gyms',json={'name':'Smart Fit Sin Fecha'},headers=hj).status_code==422
+
+def test_gym_f_independent_optional_ratings_and_opinions():
+    hj={'Authorization':f'Bearer {token("a@example.com")}'}
+    joaco_id=uid('a@example.com'); selena_id=uid('b@example.com')
+    g=client.post('/api/v1/gyms',json={'name':'Smart Fit Independencia','visit_date':'2026-03-01'},headers=hj).json()
+    # Joaco rates gym and bathroom; Selena has rated nothing yet -- the visit
+    # must remain readable and must NOT treat her absent scores as zero.
+    rated_gym=client.put(f"/api/v1/gyms/{g['id']}/ratings/{joaco_id}",json={'score':9,'opinion':'Buenas maquinas, bastante concurrido.'},headers=hj)
+    assert rated_gym.status_code==200 and rated_gym.json()['score']==9
+    rated_bathroom=client.put(f"/api/v1/gyms/{g['id']}/bathroom-ratings/{joaco_id}",json={'score':7},headers=hj)
+    assert rated_bathroom.status_code==200 and rated_bathroom.json()['score']==7
+    detail=client.get(f"/api/v1/gyms/{g['id']}",headers=hj).json()
+    assert len(detail['ratings'])==1 and len(detail['bathroom_ratings'])==1
+    assert detail['average_rating']==9 and detail['bathroom_average_rating']==7
+    # Now Selena rates too, with her own independent opinion and scores.
+    client.put(f"/api/v1/gyms/{g['id']}/ratings/{selena_id}",json={'score':8,'opinion':'Buena experiencia general.'},headers=hj)
+    client.put(f"/api/v1/gyms/{g['id']}/bathroom-ratings/{selena_id}",json={'score':9},headers=hj)
+    full=client.get(f"/api/v1/gyms/{g['id']}",headers=hj).json()
+    assert full['average_rating']==8.5 and full['bathroom_average_rating']==8
+    opinions={r['user_id']:r['opinion'] for r in full['ratings']}
+    assert opinions[joaco_id]=='Buenas maquinas, bastante concurrido.' and opinions[selena_id]=='Buena experiencia general.'
+    gym_scores={r['user_id']:r['score'] for r in full['ratings']}
+    bathroom_scores={r['user_id']:r['score'] for r in full['bathroom_ratings']}
+    assert gym_scores[joaco_id]==9 and bathroom_scores[joaco_id]==7
+
+def test_gym_g_rating_upsert_edits_in_place_no_duplicate():
+    hj={'Authorization':f'Bearer {token("a@example.com")}'}
+    joaco_id=uid('a@example.com')
+    g=client.post('/api/v1/gyms',json={'name':'Smart Fit Upsert','visit_date':'2026-04-01'},headers=hj).json()
+    client.put(f"/api/v1/gyms/{g['id']}/ratings/{joaco_id}",json={'score':6,'opinion':'inicial'},headers=hj)
+    updated=client.put(f"/api/v1/gyms/{g['id']}/ratings/{joaco_id}",json={'score':10,'opinion':'actualizada'},headers=hj)
+    assert updated.status_code==200 and updated.json()['score']==10 and updated.json()['opinion']=='actualizada'
+    detail=client.get(f"/api/v1/gyms/{g['id']}",headers=hj).json()
+    assert len(detail['ratings'])==1
+
+def test_gym_h_score_validation_matches_existing_1_to_10_scale():
+    hj={'Authorization':f'Bearer {token("a@example.com")}'}
+    joaco_id=uid('a@example.com')
+    g=client.post('/api/v1/gyms',json={'name':'Smart Fit Escala','visit_date':'2026-05-01'},headers=hj).json()
+    assert client.put(f"/api/v1/gyms/{g['id']}/ratings/{joaco_id}",json={'score':0},headers=hj).status_code==422
+    assert client.put(f"/api/v1/gyms/{g['id']}/ratings/{joaco_id}",json={'score':11},headers=hj).status_code==422
+    assert client.put(f"/api/v1/gyms/{g['id']}/ratings/{joaco_id}",json={'score':10},headers=hj).status_code==200
+    assert client.put(f"/api/v1/gyms/{g['id']}/bathroom-ratings/{joaco_id}",json={'score':0},headers=hj).status_code==422
+    assert client.put(f"/api/v1/gyms/{g['id']}/bathroom-ratings/{joaco_id}",json={'score':11},headers=hj).status_code==422
+    assert client.put(f"/api/v1/gyms/{g['id']}/bathroom-ratings/{joaco_id}",json={'score':1},headers=hj).status_code==200
+
+def test_gym_i_nonexistent_user_rejected():
+    hj={'Authorization':f'Bearer {token("a@example.com")}'}
+    g=client.post('/api/v1/gyms',json={'name':'Smart Fit Usuario Invalido','visit_date':'2026-05-02'},headers=hj).json()
+    assert client.put(f"/api/v1/gyms/{g['id']}/ratings/999999",json={'score':5},headers=hj).status_code==404
+    assert client.put(f"/api/v1/gyms/{g['id']}/bathroom-ratings/999999",json={'score':5},headers=hj).status_code==404
+
+def test_gym_j_nonexistent_gym_rejected():
+    hj={'Authorization':f'Bearer {token("a@example.com")}'}
+    joaco_id=uid('a@example.com')
+    assert client.get('/api/v1/gyms/999999',headers=hj).status_code==404
+    assert client.put(f'/api/v1/gyms/999999/ratings/{joaco_id}',json={'score':5},headers=hj).status_code==404
+    assert client.put(f'/api/v1/gyms/999999/bathroom-ratings/{joaco_id}',json={'score':5},headers=hj).status_code==404
+
+def test_gym_k_requires_authentication():
+    g=client.post('/api/v1/gyms',json={'name':'Smart Fit Sin Auth','visit_date':'2026-05-03'})
+    assert g.status_code==401
+    hj={'Authorization':f'Bearer {token("a@example.com")}'}
+    gym=client.post('/api/v1/gyms',json={'name':'Smart Fit Auth','visit_date':'2026-05-04'},headers=hj).json()
+    assert client.get('/api/v1/gyms',headers={}).status_code==401
+    assert client.get(f"/api/v1/gyms/{gym['id']}",headers={}).status_code==401
+    assert client.put(f"/api/v1/gyms/{gym['id']}",json={'name':'x','visit_date':'2026-05-04'},headers={}).status_code==401
+    assert client.delete(f"/api/v1/gyms/{gym['id']}",headers={}).status_code==401
+
+def test_gym_l_either_authenticated_session_may_edit_either_persons_rating():
+    # Joaco and Selena share one device/session in this app (same convention
+    # as Spots and Hotel amenities): any authenticated session may upsert
+    # either person's gym/bathroom rating by their user_id.
+    hj={'Authorization':f'Bearer {token("a@example.com")}'}
+    hs={'Authorization':f'Bearer {token("b@example.com")}'}
+    joaco_id=uid('a@example.com'); selena_id=uid('b@example.com')
+    g=client.post('/api/v1/gyms',json={'name':'Smart Fit Compartido','visit_date':'2026-05-05'},headers=hj).json()
+    assert client.put(f"/api/v1/gyms/{g['id']}/ratings/{selena_id}",json={'score':8,'opinion':'desde la sesion de joaco'},headers=hj).status_code==200
+    assert client.put(f"/api/v1/gyms/{g['id']}/ratings/{joaco_id}",json={'score':9,'opinion':'desde la sesion de selena'},headers=hs).status_code==200
+    detail=client.get(f"/api/v1/gyms/{g['id']}",headers=hj).json()
+    opinions={r['user_id']:r['opinion'] for r in detail['ratings']}
+    assert opinions[selena_id]=='desde la sesion de joaco' and opinions[joaco_id]=='desde la sesion de selena'
+
+def test_gym_m_image_upload():
+    hj={'Authorization':f'Bearer {token("a@example.com")}'}
+    g=client.post('/api/v1/gyms',json={'name':'Smart Fit Foto','visit_date':'2026-05-06'},headers=hj).json()
+    uploaded=client.post(f"/api/v1/gyms/{g['id']}/upload",files={'image':('gym.png',b'gymimg','image/png')},headers=hj)
+    assert uploaded.status_code==200 and uploaded.json()['image_path']

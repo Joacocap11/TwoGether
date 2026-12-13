@@ -90,6 +90,24 @@ class HotelOut(HotelCreate):
 class TestOut(BaseModel): model_config=ConfigDict(from_attributes=True); id:int; title:str; result:str|None=None; test_date:date; notes:str|None=None; image_path:str|None=None; created_at:datetime|None=None; updated_at:datetime|None=None; outcomes:list[TestOutcomeOut]=[]
 class TestComplete(BaseModel): title:str; test_date:date; notes:str|None=None; outcomes:list[TestOutcomeCreate]=Field(min_length=2,max_length=2)
 
+class GymRatingCreate(BaseModel): score:float=Field(ge=1,le=10); opinion:str|None=None
+class GymRatingOut(BaseModel):
+    model_config=ConfigDict(from_attributes=True)
+    id:int; gym_visit_id:int; user_id:int; score:float; opinion:str|None=None
+    created_at:datetime|None=None; updated_at:datetime|None=None; user:UserSummary
+class GymBathroomRatingCreate(BaseModel): score:float=Field(ge=1,le=10)
+class GymBathroomRatingOut(BaseModel):
+    model_config=ConfigDict(from_attributes=True)
+    id:int; gym_visit_id:int; user_id:int; score:float
+    created_at:datetime|None=None; updated_at:datetime|None=None; user:UserSummary
+class GymVisitBase(BaseModel): name:str; visit_date:date; location:str|None=None; notes:str|None=None
+class GymVisitCreate(GymVisitBase): pass
+class GymVisitOut(GymVisitBase):
+    model_config=ConfigDict(from_attributes=True)
+    id:int; image_path:str|None=None; created_at:datetime|None=None; updated_at:datetime|None=None
+    average_rating:float|None=None; ratings:list[GymRatingOut]=[]
+    bathroom_average_rating:float|None=None; bathroom_ratings:list[GymBathroomRatingOut]=[]
+
 class SpotRatingCreate(BaseModel): score:int=Field(ge=1,le=10); comment:str|None=None
 class SpotRatingUpdate(BaseModel): score:int=Field(ge=1,le=10); comment:str|None=None
 class SpotRatingOut(BaseModel):
